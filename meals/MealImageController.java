@@ -1,13 +1,5 @@
 package com.foodrescue.meals;
 
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
-@RestController
-@RequestMapping("/api/meals/images")
-public class MealImageController {
-package com.foodrescue.meals;
-
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -107,5 +99,4 @@ public class MealImageController {
                 .contentType(MediaType.IMAGE_PNG)
                 .body(new FileSystemResource(image));
     }
-}
 }
