@@ -7,6 +7,9 @@ public class ReservedState implements OrderState {
         if (volunteerId == null) {
             throw new IllegalArgumentException("Volunteer ID is required for pickup.");
         }
+        if (order.getVolunteerId() != null && !order.getVolunteerId().equals(volunteerId)) {
+    throw new IllegalStateException("This order is assigned to another volunteer.");
+  }
         order.setVolunteerId(volunteerId);
         order.setStatus(OrderStatus.IN_DELIVERY);
     }

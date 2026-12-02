@@ -58,7 +58,23 @@ public class OrderService {
 
         return orderRepository.save(order);
     }
+    @Transactional
+    public Order acceptMeal(Long mealId, Long beneficiaryId, Long volunteerId) {
+        if (volunteerId == null || beneficiaryId == null) {
+            throw new IllegalArgumentException("Volunteer and beneficiary are required.");
+        }
 
+        Meal meal = mealRepository.findById(mealId)
+                .orElseThrow(() -> new IllegalArgumentException("Meal not found."));
+
+        if (meal.getStatus() != MealStatus.AVAILABLE || meal.getQuantity() <= 0) {
+            throw new IllegalStateException("Meal is no longer available.");
+        }
+
+        Order order = createOrder(mealId, beneficiaryId, meal.getQuantity());
+        order.setVolunteerId(volunteerId);
+        return order;
+    }
     @Transactional
     public Order pickupOrder(Long orderId, Long volunteerId) {
         Order order = getOrderById(orderId);
