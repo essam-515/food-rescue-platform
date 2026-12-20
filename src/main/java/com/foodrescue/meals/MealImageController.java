@@ -27,6 +27,7 @@ public class MealImageController {
     private static final long MAX_BYTES = 5L * 1024 * 1024;
     private static final long MAX_PIXELS = 12_000_000L;
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('DONOR')")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, String>> uploadImage(
             @RequestParam("file") MultipartFile file) throws IOException {

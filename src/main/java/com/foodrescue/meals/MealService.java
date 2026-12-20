@@ -1,65 +1,67 @@
 package com.foodrescue.meals;
 
+import com.foodrescue.common.exception.ResourceNotFoundException;
+import com.foodrescue.donors.DonorProfile;
+import com.foodrescue.donors.DonorRepository;
 import com.foodrescue.events.MealCreatedEvent;
+import com.foodrescue.orders.OrderStatus;
+import com.foodrescue.orders.Order;
+import com.foodrescue.orders.OrderRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.time.LocalDateTime;
+
 import java.util.List;
 
 @Service
 public class MealService {
 
-    private final MealRepository mealRepository;
+    private final MealRepository mealRepo;
+    private final DonorRepository donorRepo;
+    private final OrderRepository orderRepo;
     private final ApplicationEventPublisher eventPublisher;
 
-    public MealService(MealRepository mealRepository, ApplicationEventPublisher eventPublisher) {
-        this.mealRepository = mealRepository;
+    public MealService(MealRepository mealRepo,
+                       DonorRepository donorRepo,
+                       OrderRepository orderRepo,
+                       ApplicationEventPublisher eventPublisher) {
+        this.mealRepo = mealRepo;
+        this.donorRepo = donorRepo;
+        this.orderRepo = orderRepo;
         this.eventPublisher = eventPublisher;
     }
 
     @Transactional
-    public Meal createMeal(Meal meal) {
-        if (meal.getQuantity() == null || meal.getQuantity() <= 0) {
-            throw new IllegalArgumentException("Quantity must be greater than zero.");
-        }
-        if (meal.getExpiresAt() == null || meal.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new IllegalArgumentException("Expiration time must be in the future.");
-        }
+    public Meal createMeal(String donorEmail, MealDto.CreateMealRequest req) {
+        DonorProfile donor = donorRepo.findByUserEmail(donorEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Donor profile not found for: " + donorEmail));
 
+        Meal meal = new Meal();
+        meal.setDonor(donor);
+        meal.setTitle(req.title());
+        meal.setDescription(req.description());
+        meal.setQuantity(req.quantity());
+        meal.setImageUrl(req.imageUrl());
+        meal.setExpiresAt(req.expiresAt());
         meal.setStatus(MealStatus.AVAILABLE);
-        meal.setCreatedAt(LocalDateTime.now());
-        Meal savedMeal = mealRepository.save(meal);
+        Meal savedMeal = mealRepo.save(meal);
 
-        MealCreatedEvent event = new MealCreatedEvent(
-                savedMeal.getId(),
-                savedMeal.getDonorId(),
-                savedMeal.getTitle(),
-                savedMeal.getQuantity(),
-                savedMeal.getExpiresAt()
-        );
-        eventPublisher.publishEvent(event);
+        Order order = new Order();
+        order.setMeal(savedMeal);
+        order.setStatus(OrderStatus.AVAILABLE);
+        Order savedOrder = orderRepo.save(order);
 
+        String strategy = req.matchingStrategy() != null ? req.matchingStrategy() : "NEAREST";
+        eventPublisher.publishEvent(new MealCreatedEvent(this, savedMeal, savedOrder.getId(), strategy));
         return savedMeal;
     }
 
-    public List<Meal> getAvailableMeals() {
-        return mealRepository.findByStatusAndExpiresAtAfter(MealStatus.AVAILABLE, LocalDateTime.now());
+    public List<Meal> listAvailableMeals() {
+        return mealRepo.findByStatusOrderByCreatedAtDesc(MealStatus.AVAILABLE).stream()
+                .filter(m -> m.getExpiresAt().isAfter(java.time.Instant.now())).toList();
     }
 
-    public List<Meal> getMealsByDonor(Long donorId) {
-        return mealRepository.findByDonorIdOrderByCreatedAtDesc(donorId);
-    }
-
-    public Meal getMealById(Long id) {
-        return mealRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Meal not found with id: " + id));
-    }
-
-    @Transactional
-    public Meal cancelMeal(Long id) {
-        Meal meal = getMealById(id);
-        meal.setStatus(MealStatus.CANCELLED);
-        return mealRepository.save(meal);
+    public List<Meal> listDonorMeals(String donorEmail) {
+        return mealRepo.findByDonorUserEmailOrderByCreatedAtDesc(donorEmail);
     }
 }

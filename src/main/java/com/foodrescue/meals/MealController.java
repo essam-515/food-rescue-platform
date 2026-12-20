@@ -1,13 +1,16 @@
 package com.foodrescue.meals;
 
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/meals")
-@CrossOrigin(origins = "*")
 public class MealController {
 
     private final MealService mealService;
@@ -17,28 +20,19 @@ public class MealController {
     }
 
     @PostMapping
-    public ResponseEntity<Meal> createMeal(@RequestBody Meal meal) {
-        Meal created = mealService.createMeal(meal);
-        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    @PreAuthorize("hasRole('DONOR')")
+    public ResponseEntity<Meal> createMeal(Authentication auth, @Valid @RequestBody MealDto.CreateMealRequest req) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(mealService.createMeal(auth.getName(), req));
     }
 
-    @GetMapping
-    public ResponseEntity<List<Meal>> getAvailableMeals() {
-        return ResponseEntity.ok(mealService.getAvailableMeals());
+    @GetMapping("/available")
+    public ResponseEntity<List<Meal>> listAvailable() {
+        return ResponseEntity.ok(mealService.listAvailableMeals());
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<Meal> getMealById(@PathVariable Long id) {
-        return ResponseEntity.ok(mealService.getMealById(id));
-    }
-
-    @GetMapping("/donor/{donorId}")
-    public ResponseEntity<List<Meal>> getMealsByDonor(@PathVariable Long donorId) {
-        return ResponseEntity.ok(mealService.getMealsByDonor(donorId));
-    }
-
-    @PatchMapping("/{id}/cancel")
-    public ResponseEntity<Meal> cancelMeal(@PathVariable Long id) {
-        return ResponseEntity.ok(mealService.cancelMeal(id));
+    @GetMapping("/mine")
+    @PreAuthorize("hasRole('DONOR')")
+    public ResponseEntity<List<Meal>> listMine(Authentication auth) {
+        return ResponseEntity.ok(mealService.listDonorMeals(auth.getName()));
     }
 }

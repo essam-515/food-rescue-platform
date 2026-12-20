@@ -2,7 +2,7 @@ package com.foodrescue.meals;
 
 public enum MealStatus {
     AVAILABLE,
-    RESERVED,
+    CLAIMED,
     EXPIRED,
     CANCELLED
 }
