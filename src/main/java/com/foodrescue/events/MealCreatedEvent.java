@@ -1,63 +1,21 @@
 package com.foodrescue.events;
 
-import java.time.LocalDateTime;
+import com.foodrescue.meals.Meal;
+import org.springframework.context.ApplicationEvent;
 
-public class MealCreatedEvent {
+public class MealCreatedEvent extends ApplicationEvent {
+    private final Meal meal;
+    private final Long orderId;
+    private final String matchingStrategy;
 
-    private Long mealId;
-    private Long donorId;
-    private String title;
-    private Integer quantity;
-    private LocalDateTime expiresAt;
-
-    public MealCreatedEvent() {
+    public MealCreatedEvent(Object source, Meal meal, Long orderId, String matchingStrategy) {
+        super(source);
+        this.meal = meal;
+        this.orderId = orderId;
+        this.matchingStrategy = matchingStrategy;
     }
 
-    public MealCreatedEvent(Long mealId, Long donorId, String title, Integer quantity, LocalDateTime expiresAt) {
-        this.mealId = mealId;
-        this.donorId = donorId;
-        this.title = title;
-        this.quantity = quantity;
-        this.expiresAt = expiresAt;
-    }
-
-    public Long getMealId() {
-        return mealId;
-    }
-
-    public void setMealId(Long mealId) {
-        this.mealId = mealId;
-    }
-
-    public Long getDonorId() {
-        return donorId;
-    }
-
-    public void setDonorId(Long donorId) {
-        this.donorId = donorId;
-    }
-
-    public String getTitle() {
-        return title;
-    }
-
-    public void setTitle(String title) {
-        this.title = title;
-    }
-
-    public Integer getQuantity() {
-        return quantity;
-    }
-
-    public void setQuantity(Integer quantity) {
-        this.quantity = quantity;
-    }
-
-    public LocalDateTime getExpiresAt() {
-        return expiresAt;
-    }
-
-    public void setExpiresAt(LocalDateTime expiresAt) {
-        this.expiresAt = expiresAt;
-    }
+    public Meal getMeal() { return meal; }
+    public Long getOrderId() { return orderId; }
+    public String getMatchingStrategy() { return matchingStrategy; }
 }
