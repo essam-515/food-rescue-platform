@@ -1,13 +1,15 @@
 package com.foodrescue.orders;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/orders")
-@CrossOrigin(origins = "*")
 public class OrderController {
 
     private final OrderService orderService;
@@ -16,95 +18,48 @@ public class OrderController {
         this.orderService = orderService;
     }
 
-    @PostMapping
-    public ResponseEntity<Order> createOrder(@RequestBody CreateOrderRequest request) {
-        Order created = orderService.createOrder(
-                request.getMealId(),
-                request.getBeneficiaryId(),
-                request.getPortions()
-        );
-        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    @GetMapping("/available")
+    @PreAuthorize("hasAnyRole('VOLUNTEER', 'ADMIN')")
+    public ResponseEntity<List<Order>> getAvailable() {
+        return ResponseEntity.ok(orderService.listAvailable());
+    }
+
+    @GetMapping("/my-deliveries")
+    @PreAuthorize("hasRole('VOLUNTEER')")
+    public ResponseEntity<List<Order>> getMyDeliveries(Authentication auth) {
+        return ResponseEntity.ok(orderService.listByVolunteer(auth.getName()));
     }
 
     @GetMapping
-    public ResponseEntity<List<Order>> getAllOrders() {
-        return ResponseEntity.ok(orderService.getAllOrders());
+    public ResponseEntity<List<Order>> getMyOrders(Authentication auth) {
+        return ResponseEntity.ok(orderService.listVisibleOrders(auth.getName()));
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<Order> getOrderById(@PathVariable Long id) {
-        return ResponseEntity.ok(orderService.getOrderById(id));
+    @PostMapping("/{id}/accept")
+    @PreAuthorize("hasRole('VOLUNTEER')")
+    public ResponseEntity<Order> acceptOrder(@PathVariable Long id,
+                                                   Authentication auth,
+                                                   @RequestParam(required = false) Long beneficiaryId) {
+        return ResponseEntity.ok(orderService.acceptOrder(id, auth.getName(), beneficiaryId));
     }
 
-    @GetMapping("/beneficiary/{beneficiaryId}")
-    public ResponseEntity<List<Order>> getOrdersByBeneficiary(@PathVariable Long beneficiaryId) {
-        return ResponseEntity.ok(orderService.getOrdersByBeneficiary(beneficiaryId));
+    @PostMapping("/{id}/pickup")
+    @PreAuthorize("hasRole('VOLUNTEER')")
+    public ResponseEntity<Order> startDelivery(@PathVariable Long id, Authentication auth) {
+        return ResponseEntity.ok(orderService.startDelivery(id, auth.getName()));
     }
 
-    @GetMapping("/volunteer/{volunteerId}")
-    public ResponseEntity<List<Order>> getOrdersByVolunteer(@PathVariable Long volunteerId) {
-        return ResponseEntity.ok(orderService.getOrdersByVolunteer(volunteerId));
+    @PostMapping("/{id}/deliver")
+    @PreAuthorize("hasRole('VOLUNTEER')")
+    public ResponseEntity<Order> completeDelivery(@PathVariable Long id, Authentication auth) {
+        return ResponseEntity.ok(orderService.completeDelivery(id, auth.getName()));
     }
 
-    @GetMapping("/status/{status}")
-    public ResponseEntity<List<Order>> getOrdersByStatus(@PathVariable OrderStatus status) {
-        return ResponseEntity.ok(orderService.getOrdersByStatus(status));
-    }
-
-    @PatchMapping("/{id}/pickup")
-    public ResponseEntity<Order> pickupOrder(@PathVariable Long id, @RequestBody PickupRequest request) {
-        return ResponseEntity.ok(orderService.pickupOrder(id, request.getVolunteerId()));
-    }
-
-    @PatchMapping("/{id}/deliver")
-    public ResponseEntity<Order> deliverOrder(@PathVariable Long id) {
-        return ResponseEntity.ok(orderService.deliverOrder(id));
-    }
-
-    @PatchMapping("/{id}/cancel")
-    public ResponseEntity<Order> cancelOrder(@PathVariable Long id) {
-        return ResponseEntity.ok(orderService.cancelOrder(id));
-    }
-
-    public static class CreateOrderRequest {
-        private Long mealId;
-        private Long beneficiaryId;
-        private Integer portions;
-
-        public Long getMealId() {
-            return mealId;
-        }
-
-        public void setMealId(Long mealId) {
-            this.mealId = mealId;
-        }
-
-        public Long getBeneficiaryId() {
-            return beneficiaryId;
-        }
-
-        public void setBeneficiaryId(Long beneficiaryId) {
-            this.beneficiaryId = beneficiaryId;
-        }
-
-        public Integer getPortions() {
-            return portions;
-        }
-
-        public void setPortions(Integer portions) {
-            this.portions = portions;
-        }
-    }
-
-    public static class PickupRequest {
-        private Long volunteerId;
-
-        public Long getVolunteerId() {
-            return volunteerId;
-        }
-
-        public void setVolunteerId(Long volunteerId) {
-            this.volunteerId = volunteerId;
-        }
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<Order> cancelOrder(@PathVariable Long id,
+                                                   Authentication auth,
+                                                   @RequestBody(required = false) Map<String, String> body) {
+        String reason = body != null ? body.get("reason") : null;
+        return ResponseEntity.ok(orderService.cancelOrder(id, auth.getName(), reason));
     }
 }

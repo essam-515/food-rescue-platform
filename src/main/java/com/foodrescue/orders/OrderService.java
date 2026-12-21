@@ -1,129 +1,128 @@
 package com.foodrescue.orders;
 
-import com.foodrescue.meals.Meal;
-import com.foodrescue.meals.MealRepository;
-import com.foodrescue.meals.MealStatus;
+import com.foodrescue.auth.Role;
+import com.foodrescue.auth.User;
+import com.foodrescue.auth.UserRepository;
+import com.foodrescue.common.exception.BusinessException;
+import com.foodrescue.common.exception.ResourceNotFoundException;
+import com.foodrescue.events.OrderStateChangedEvent;
+import com.foodrescue.orders.OrderStateFactory;
+import com.foodrescue.routing.VolunteerProfile;
+import com.foodrescue.routing.VolunteerRepository;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.time.LocalDateTime;
+
 import java.util.List;
 
 @Service
 public class OrderService {
 
-    private final OrderRepository orderRepository;
-    private final MealRepository mealRepository;
+    private final OrderRepository orderRepo;
+    private final VolunteerRepository volunteerRepo;
+    private final UserRepository userRepo;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public OrderService(OrderRepository orderRepository, MealRepository mealRepository) {
-        this.orderRepository = orderRepository;
-        this.mealRepository = mealRepository;
+    public OrderService(OrderRepository orderRepo,
+                        VolunteerRepository volunteerRepo,
+                        UserRepository userRepo,
+                        ApplicationEventPublisher eventPublisher) {
+        this.orderRepo = orderRepo;
+        this.volunteerRepo = volunteerRepo;
+        this.userRepo = userRepo;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
-    public Order createOrder(Long mealId, Long beneficiaryId, Integer portions) {
-        if (portions == null || portions <= 0) {
-            throw new IllegalArgumentException("Portions must be greater than zero.");
+    public Order acceptOrder(Long orderId, String volunteerEmail, Long beneficiaryId) {
+        Order order = findOrder(orderId);
+        VolunteerProfile volunteer = volunteerRepo.findByUserEmail(volunteerEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Volunteer not found: " + volunteerEmail));
+        if (!order.getMeal().getExpiresAt().isAfter(java.time.Instant.now()))
+            throw new BusinessException("This meal has expired.");
+        if (!volunteer.isAvailable()) throw new BusinessException("Volunteer is unavailable.");
+        if (beneficiaryId == null) {
+            throw new BusinessException("A beneficiary ID is required.");
         }
+        User beneficiary = userRepo.findById(beneficiaryId)
+                .filter(user -> user.isActive() && user.getRole() == Role.BENEFICIARY)
+                .orElseThrow(() -> new BusinessException("Invalid beneficiary ID."));
 
-        Meal meal = mealRepository.findById(mealId)
-                .orElseThrow(() -> new IllegalArgumentException("Meal not found with id: " + mealId));
-
-        if (meal.getStatus() != MealStatus.AVAILABLE) {
-            throw new IllegalStateException("Meal is no longer available.");
-        }
-
-        if (meal.getExpiresAt().isBefore(LocalDateTime.now())) {
-            meal.setStatus(MealStatus.EXPIRED);
-            mealRepository.save(meal);
-            throw new IllegalStateException("Meal has already expired.");
-        }
-
-        if (meal.getQuantity() < portions) {
-            throw new IllegalStateException("Not enough portions available.");
-        }
-
-        int remaining = meal.getQuantity() - portions;
-        meal.setQuantity(remaining);
-        if (remaining == 0) {
-            meal.setStatus(MealStatus.RESERVED);
-        }
-        mealRepository.save(meal);
-
-        Order order = new Order();
-        order.setMealId(mealId);
-        order.setBeneficiaryId(beneficiaryId);
-        order.setPortions(portions);
-        order.setStatus(OrderStatus.RESERVED);
-        order.setCreatedAt(LocalDateTime.now());
-
-        return orderRepository.save(order);
+        OrderStatus prev = order.getStatus();
+        OrderStateFactory.from(prev).reserve(order, volunteer, beneficiary);
+        return saveChange(order, prev);
     }
+
     @Transactional
-    public Order acceptMeal(Long mealId, Long beneficiaryId, Long volunteerId) {
-        if (volunteerId == null || beneficiaryId == null) {
-            throw new IllegalArgumentException("Volunteer and beneficiary are required.");
+    public Order startDelivery(Long orderId, String actorEmail) {
+        Order order = findAssignedOrder(orderId, actorEmail);
+        OrderStatus prev = order.getStatus();
+        OrderStateFactory.from(prev).startDelivery(order);
+        return saveChange(order, prev);
+    }
+
+    @Transactional
+    public Order completeDelivery(Long orderId, String actorEmail) {
+        Order order = findAssignedOrder(orderId, actorEmail);
+        OrderStatus prev = order.getStatus();
+        OrderStateFactory.from(prev).completeDelivery(order);
+        return saveChange(order, prev);
+    }
+
+    @Transactional
+    public Order cancelOrder(Long orderId, String actorEmail, String reason) {
+        Order order = findOrder(orderId);
+        if (reason != null && reason.length() > 300) throw new BusinessException("Cancellation reason is too long.");
+        User actor = activeUser(actorEmail);
+        if (actor.getRole() != Role.ADMIN && !order.participants().contains(actorEmail)) {
+            throw new AccessDeniedException("This order belongs to a different account.");
         }
+        OrderStatus prev = order.getStatus();
+        OrderStateFactory.from(prev).cancel(order, reason != null ? reason : "Cancelled by user");
+        return saveChange(order, prev);
+    }
 
-        Meal meal = mealRepository.findById(mealId)
-                .orElseThrow(() -> new IllegalArgumentException("Meal not found."));
+    public List<Order> listAvailable() {
+        return orderRepo.findByStatusOrderByIdDesc(OrderStatus.AVAILABLE).stream()
+                .filter(o -> o.getMeal().getExpiresAt().isAfter(java.time.Instant.now())).toList();
+    }
 
-        if (meal.getStatus() != MealStatus.AVAILABLE || meal.getQuantity() <= 0) {
-            throw new IllegalStateException("Meal is no longer available.");
+    public List<Order> listVisibleOrders(String email) {
+        return switch (activeUser(email).getRole()) {
+            case BENEFICIARY -> orderRepo.findByBeneficiaryEmailOrderByIdDesc(email);
+            case VOLUNTEER -> listByVolunteer(email);
+            case DONOR -> orderRepo.findByMealDonorUserEmailOrderByIdDesc(email);
+            case ADMIN -> orderRepo.findAll();
+        };
+    }
+
+    public List<Order> listByVolunteer(String email) {
+        return orderRepo.findByVolunteerUserEmailOrderByIdDesc(email);
+    }
+
+    private User activeUser(String email) {
+        return userRepo.findByEmail(email).filter(User::isActive)
+                .orElseThrow(() -> new AccessDeniedException("An active account is required."));
+    }
+
+    private Order findAssignedOrder(Long id, String email) {
+        Order order = findOrder(id);
+        if (order.getVolunteer() == null || !email.equals(order.getVolunteer().getUser().getEmail())) {
+            throw new AccessDeniedException("Only the assigned volunteer can update delivery.");
         }
-
-        Order order = createOrder(mealId, beneficiaryId, meal.getQuantity());
-        order.setVolunteerId(volunteerId);
         return order;
     }
-    @Transactional
-    public Order pickupOrder(Long orderId, Long volunteerId) {
-        Order order = getOrderById(orderId);
-        order.markAsPickedUp(volunteerId);
-        return orderRepository.save(order);
+
+    private Order saveChange(Order order, OrderStatus previous) {
+        Order saved = orderRepo.save(order);
+        eventPublisher.publishEvent(new OrderStateChangedEvent(
+                saved.getId(), previous, saved.getStatus(), saved.participants()));
+        return saved;
     }
 
-    @Transactional
-    public Order deliverOrder(Long orderId) {
-        Order order = getOrderById(orderId);
-        order.markAsDelivered();
-        return orderRepository.save(order);
-    }
-
-    @Transactional
-    public Order cancelOrder(Long orderId) {
-        Order order = getOrderById(orderId);
-        order.cancelOrder();
-
-        Meal meal = mealRepository.findById(order.getMealId())
-                .orElseThrow(() -> new IllegalArgumentException("Meal not found with id: " + order.getMealId()));
-
-        meal.setQuantity(meal.getQuantity() + order.getPortions());
-        if (meal.getStatus() == MealStatus.RESERVED && meal.getExpiresAt().isAfter(LocalDateTime.now())) {
-            meal.setStatus(MealStatus.AVAILABLE);
-        }
-        mealRepository.save(meal);
-
-        return orderRepository.save(order);
-    }
-
-    public Order getOrderById(Long id) {
-        return orderRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Order not found with id: " + id));
-    }
-
-    public List<Order> getOrdersByBeneficiary(Long beneficiaryId) {
-        return orderRepository.findByBeneficiaryIdOrderByCreatedAtDesc(beneficiaryId);
-    }
-
-    public List<Order> getOrdersByVolunteer(Long volunteerId) {
-        return orderRepository.findByVolunteerIdOrderByCreatedAtDesc(volunteerId);
-    }
-
-    public List<Order> getOrdersByStatus(OrderStatus status) {
-        return orderRepository.findByStatus(status);
-    }
-
-    public List<Order> getAllOrders() {
-        return orderRepository.findAll();
+    private Order findOrder(Long id) {
+        return orderRepo.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found: " + id));
     }
 }

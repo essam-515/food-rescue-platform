@@ -1,13 +1,11 @@
 package com.foodrescue.orders;
 
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
 import java.util.List;
 
-@Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
-    List<Order> findByBeneficiaryIdOrderByCreatedAtDesc(Long beneficiaryId);
-    List<Order> findByVolunteerIdOrderByCreatedAtDesc(Long volunteerId);
-    List<Order> findByStatus(OrderStatus status);
-    List<Order> findByMealId(Long mealId);
+    List<Order> findByStatusOrderByIdDesc(OrderStatus status);
+    List<Order> findByVolunteerUserEmailOrderByIdDesc(String email);
+    List<Order> findByMealDonorUserEmailOrderByIdDesc(String email);
+    List<Order> findByBeneficiaryEmailOrderByIdDesc(String email);
 }

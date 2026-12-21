@@ -1,26 +1,22 @@
 package com.foodrescue.orders;
 
+import com.foodrescue.meals.MealStatus;
+import com.foodrescue.orders.OrderStatus;
+import com.foodrescue.orders.Order;
+import java.time.Instant;
+
 public class ReservedState implements OrderState {
-
     @Override
-    public void pickup(Order order, Long volunteerId) {
-        if (volunteerId == null) {
-            throw new IllegalArgumentException("Volunteer ID is required for pickup.");
-        }
-        if (order.getVolunteerId() != null && !order.getVolunteerId().equals(volunteerId)) {
-    throw new IllegalStateException("This order is assigned to another volunteer.");
-  }
-        order.setVolunteerId(volunteerId);
+    public void startDelivery(Order order) {
         order.setStatus(OrderStatus.IN_DELIVERY);
+        order.setPickedUpAt(Instant.now());
     }
 
     @Override
-    public void deliver(Order order) {
-        throw new IllegalStateException("Order must be picked up before it can be delivered.");
-    }
-
-    @Override
-    public void cancel(Order order) {
+    public void cancel(Order order, String reason) {
         order.setStatus(OrderStatus.CANCELLED);
+        order.setCancelledAt(Instant.now());
+        order.setCancellationReason(reason);
+        order.getMeal().setStatus(MealStatus.CANCELLED);
     }
 }
