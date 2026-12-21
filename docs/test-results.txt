@@ -1,0 +1,66 @@
+CS3809 | Integrated local source | 21 December 2026
+JDK 21, javac --release 17, JUnit Jupiter, Spring Boot 3.2.5 and H2.
+The compiler returned 0. Windows reported denied access during JAR closure after
+class generation. The generated classes ran the tests and the PostgreSQL service.
+No Maven or Docker run is claimed. Vite used the project's config via build().
+Tests used new accounts on an isolated PostgreSQL 18 cluster and loopback HTTP.
+The frontend was built. Interactive browser testing remains for the team.
+
+TEST contextLoads() SUCCESSFUL
+TEST shouldNotifyMatchedVolunteersOnMealCreatedEvent() SUCCESSFUL
+TEST shouldRejectInvalidMealQuantityAndPastExpiry() SUCCESSFUL
+TEST publicRegistrationCannotCreateAdministrators() SUCCESSFUL
+TEST onlyAssignedAccountsCanReadOrChangeTheDelivery() SUCCESSFUL
+TEST anonymousVisitorsCannotSubscribeToPrivateUpdates() SUCCESSFUL
+TEST shouldRejectDoubleReservationOrInvalidTransition() SUCCESSFUL
+TEST shouldFollowHappyPathTransitions() SUCCESSFUL
+TEST refusesCancellationInTransitAndPrematureDelivery() SUCCESSFUL
+TEST shouldRankByNearestDistanceHighestRatingAndLeastOrders() SUCCESSFUL
+PASSED 10
+
+vite v5.4.21 building for production...
+transforming...
+✓ 38 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.44 kB │ gzip:  0.35 kB
+dist/assets/index-5WFIq9Zu.css    2.52 kB │ gzip:  1.08 kB
+dist/assets/index-DGfJ1cdo.js   161.36 kB │ gzip: 52.47 kB
+✓ built in 635ms
+
+schema.sql loaded
+seed.sql loaded
+seed rows users donors volunteers 3|1|1
+Spring started
+POST auth/register 403
+POST auth/register 201
+POST auth/login 200
+GET admin/stats 403
+POST auth/register 201
+POST auth/register 201
+POST auth/register 201
+GET stream/events 403
+POST meals 400
+Authenticated PNG upload and read passed
+POST meals 201
+GET meals/mine 200
+GET orders/available 200
+POST orders/1/accept 400
+POST orders/1/accept 400
+Two reservations of one order [ 409, 200 ]
+POST orders/1/cancel 403
+GET orders/available 403
+POST orders/1/pickup 200
+POST orders/1/cancel 400
+POST orders/1/deliver 200
+GET orders 200
+GET orders 200
+GET orders 200
+GET orders 200
+GET notifications 200
+Event counts by account [ 4, 3, 0 ]
+PostgreSQL workflow and private SSE checks passed.
+
+Database check DELIVERED|t|1|1
+
+Database check fields: status, beneficiary present, notification count, order count.
