@@ -1,0 +1,73 @@
+-- Hyper-Local Food Rescue & Redistribution Platform (PostgreSQL Schema)
+
+CREATE TABLE IF NOT EXISTS users (
+    id BIGSERIAL PRIMARY KEY,
+    full_name VARCHAR(150) NOT NULL,
+    email VARCHAR(150) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(30) NOT NULL CHECK (role IN ('DONOR', 'VOLUNTEER', 'BENEFICIARY', 'ADMIN')),
+    phone VARCHAR(30),
+    latitude DOUBLE PRECISION NOT NULL DEFAULT 0,
+    longitude DOUBLE PRECISION NOT NULL DEFAULT 0,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS donor_profiles (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    business_name VARCHAR(200) NOT NULL,
+    address VARCHAR(300),
+    latitude DOUBLE PRECISION NOT NULL DEFAULT 0,
+    longitude DOUBLE PRECISION NOT NULL DEFAULT 0,
+    verified BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS volunteer_profiles (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+    available BOOLEAN NOT NULL DEFAULT TRUE,
+    rating DOUBLE PRECISION NOT NULL DEFAULT 5.0,
+    orders_today INT NOT NULL DEFAULT 0,
+    latitude DOUBLE PRECISION NOT NULL DEFAULT 0,
+    longitude DOUBLE PRECISION NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS meals (
+    id BIGSERIAL PRIMARY KEY,
+    donor_id BIGINT NOT NULL REFERENCES donor_profiles(id) ON DELETE CASCADE,
+    title VARCHAR(200) NOT NULL,
+    description VARCHAR(500) NOT NULL,
+    quantity INT NOT NULL CHECK (quantity >= 1),
+    image_url VARCHAR(500),
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    status VARCHAR(30) NOT NULL CHECK (status IN ('AVAILABLE', 'CLAIMED', 'EXPIRED', 'CANCELLED')),
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS rescue_orders (
+    id BIGSERIAL PRIMARY KEY,
+    meal_id BIGINT NOT NULL UNIQUE REFERENCES meals(id) ON DELETE CASCADE,
+    volunteer_id BIGINT REFERENCES volunteer_profiles(id),
+    beneficiary_id BIGINT REFERENCES users(id),
+    status VARCHAR(30) NOT NULL CHECK (status IN ('AVAILABLE', 'RESERVED', 'IN_DELIVERY', 'DELIVERED', 'CANCELLED')),
+    version BIGINT NOT NULL DEFAULT 0,
+    reserved_at TIMESTAMP WITH TIME ZONE,
+    picked_up_at TIMESTAMP WITH TIME ZONE,
+    delivered_at TIMESTAMP WITH TIME ZONE,
+    cancelled_at TIMESTAMP WITH TIME ZONE,
+    cancellation_reason VARCHAR(300)
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id BIGSERIAL PRIMARY KEY,
+    recipient_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title VARCHAR(200) NOT NULL,
+    message VARCHAR(500) NOT NULL,
+    read_flag BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_meals_status ON meals(status);
+CREATE INDEX IF NOT EXISTS idx_orders_status ON rescue_orders(status);
+CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON notifications(recipient_id);
