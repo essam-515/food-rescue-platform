@@ -33,3 +33,18 @@ button.danger { background: #dc2626; }
 .badge.DELIVERED { background: #e5e7eb; color: #374151; }
 .badge.CANCELLED { background: #fee2e2; color: #b91c1c; }
 .toast { position: fixed; bottom: 20px; left: 20px; background: #111827; color: #fff; padding: 12px 18px; border-radius: 8px; z-index: 99; }
+button:disabled { cursor: wait; opacity: 0.65; }
+
+.geo-inputs {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.section-title {display:flex;justify-content:space-between;align-items:center;gap:12px}
+.meal-photo {width:100%;max-height:220px;object-fit:cover;border-radius:8px}
+button:disabled {opacity:.55;cursor:default}
+.card {overflow-wrap:anywhere;min-width:0}
+header, .header-actions {flex-wrap:wrap}
+label {font-weight:600}
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible {outline:3px solid #db9a34;outline-offset:2px}
+@media(max-width:540px) {
+  .container {padding:12px} .card {padding:12px} header {padding:16px}
+  .grid,.geo-inputs {grid-template-columns:minmax(0,1fr)}
+  .section-title {flex-wrap:wrap}
+}

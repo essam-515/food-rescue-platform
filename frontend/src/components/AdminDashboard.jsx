@@ -38,7 +38,7 @@ export default function AdminDashboard({ notify, t }) {
         {users.map(u => (
           <div key={u.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid #eee' }}>
             <div><strong>{u.fullName}</strong> ({u.role}) — {u.email}</div>
-            <button className={u.active ? 'danger' : ''} onClick={() => toggle(u.id)}>
+            <button disabled={u.role === 'ADMIN'} className={u.active ? 'danger' : ''} onClick={() => toggle(u.id)}>
               {u.active ? t.suspendBtn : t.activateBtn}
             </button>
           </div>

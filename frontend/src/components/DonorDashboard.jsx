@@ -1,7 +1,9 @@
+import MealPhoto from './MealPhoto';
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../api';
 
-export default function DonorDashboard({ notify, t }) {
+export default function DonorDashboard({ notify, t, revision }) {
+  const [pending, setPending] = useState(false);
   const [meals, setMeals] = useState([]);
   const [form, setForm] = useState({
     title: '', description: '', quantity: 5, imageUrl: '', expiresAt: '', matchingStrategy: 'NEAREST'
@@ -11,21 +13,33 @@ export default function DonorDashboard({ notify, t }) {
     try { setMeals(await apiRequest('/meals/mine')); } catch (e) { notify(e.message); }
   };
 
-  useEffect(() => { loadMeals(); }, []);
+  useEffect(() => { loadMeals(); }, [revision]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (pending) return;
+    const field = e.currentTarget.elements.photo;
+    const photo = field.files[0];
+    if (photo && photo.size > 5242880) return notify(t.tooBig);
+    setPending(true);
     try {
+      let imageUrl = '';
+      if (photo) {
+        const data = new FormData();
+        data.append('file', photo);
+        imageUrl = (await apiRequest('/meals/images', {method:'POST', body:data})).imageUrl;
+      }
       await apiRequest('/meals', {
         method: 'POST',
-        body: JSON.stringify({ ...form, quantity: Number(form.quantity), expiresAt: new Date(form.expiresAt).toISOString() })
+        body: JSON.stringify({ ...form, imageUrl, quantity: Number(form.quantity), expiresAt: new Date(form.expiresAt).toISOString() })
       });
+      field.value = '';
       notify(t.mealPublishedToast);
       setForm({ title: '', description: '', quantity: 5, imageUrl: '', expiresAt: '', matchingStrategy: 'NEAREST' });
       loadMeals();
     } catch (err) {
       notify(err.message);
-    }
+    } finally { setPending(false); }
   };
 
   return (
@@ -58,7 +72,8 @@ export default function DonorDashboard({ notify, t }) {
               </select>
             </div>
           </div>
-          <button type="submit">{t.publishMealBtn}</button>
+          <label>{t.photo}<input name="photo" type="file" accept="image/png,image/jpeg" /></label>
+          <button disabled={pending} type="submit">{pending ? t.uploading : t.publishMealBtn}</button>
         </form>
       </div>
 
@@ -67,10 +82,10 @@ export default function DonorDashboard({ notify, t }) {
         <div className="grid">
           {meals.map(m => (
             <div key={m.id} className="card">
-              <h4>{m.title}</h4>
+              <MealPhoto meal={m} /><h4>{m.title}</h4>
               <p>{m.description}</p>
               <p>{t.qtyWord}: <strong>{m.quantity}</strong></p>
-              <span className={`badge ${m.status}`}>{m.status}</span>
+              <span className={`badge ${m.status}`}>{t.status[m.status] || m.status}</span>
             </div>
           ))}
         </div>

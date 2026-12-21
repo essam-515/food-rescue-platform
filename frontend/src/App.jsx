@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { apiRequest } from './api';
+import { apiRequest, subscribeToUpdates } from './api';
 import { translations } from './i18n';
 import DonorDashboard from './components/DonorDashboard';
 import VolunteerDashboard from './components/VolunteerDashboard';
@@ -14,6 +14,7 @@ export default function App() {
     const saved = localStorage.getItem('user');
     return saved ? JSON.parse(saved) : null;
   });
+  const [revision, setRevision] = useState(0);
   const [isRegister, setIsRegister] = useState(false);
   const [toast, setToast] = useState('');
   const [authForm, setAuthForm] = useState({
@@ -35,27 +36,28 @@ export default function App() {
   };
 
   useEffect(() => {
-    const es = new EventSource('/api/stream/events');
-    es.addEventListener('MEAL_CREATED', (e) => {
-      const d = JSON.parse(e.data);
+    if (!user) return;
+    const refresh = () => setRevision(value => value + 1);
+    return subscribeToUpdates(user.token, (event, data) => {
       const currentT = translations[localStorage.getItem('lang') || 'ar'];
-      notify(currentT.newMealToast(d.mealTitle, d.quantity));
-    });
-    es.addEventListener('ORDER_STATE_CHANGED', (e) => {
-      const d = JSON.parse(e.data);
-      const currentT = translations[localStorage.getItem('lang') || 'ar'];
-      notify(currentT.orderUpdateToast(d.orderId, d.newStatus));
-    });
-    return () => es.close();
-  }, []);
+      if (event === 'MEAL_CREATED') {
+        notify(currentT.newMealToast(data.mealTitle, data.quantity));
+      }
+      if (event === 'ORDER_STATE_CHANGED') {
+        notify(currentT.orderUpdateToast(data.orderId, data.newStatus));
+      }
+      refresh();
+    }, refresh);
+  }, [user]);
 
   const submitAuth = async (e) => {
     e.preventDefault();
     try {
       const path = isRegister ? '/auth/register' : '/auth/login';
-      const res = await apiRequest(path, { method: 'POST', body: JSON.stringify(authForm) });
+      const res = await apiRequest(path, { method: 'POST', body: JSON.stringify(isRegister ? {...authForm, latitude: Number(authForm.latitude), longitude: Number(authForm.longitude)} : {email:authForm.email, password:authForm.password}) });
       localStorage.setItem('token', res.token);
       localStorage.setItem('user', JSON.stringify(res));
+      setAuthForm(prev => ({...prev,password:''}));
       setUser(res);
       notify(`${t.welcome} ${res.fullName}`);
     } catch (err) {
@@ -66,6 +68,8 @@ export default function App() {
   const logout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    setToast('');
+    setAuthForm(prev => ({ ...prev, password: '' }));
     setUser(null);
   };
 
@@ -106,8 +110,15 @@ export default function App() {
                     <option value="DONOR">{t.roleDonor}</option>
                     <option value="VOLUNTEER">{t.roleVolunteer}</option>
                     <option value="BENEFICIARY">{t.roleBeneficiary}</option>
-                    <option value="ADMIN">{t.roleAdmin}</option>
                   </select>
+                  {authForm.role !== 'BENEFICIARY' && (
+                    <div className="geo-inputs">
+                      <label>{t.latitude}<input type="number" step="any" min="-90" max="90" required
+                        value={authForm.latitude} onChange={e=>setAuthForm({...authForm,latitude:e.target.value})} /></label>
+                      <label>{t.longitude}<input type="number" step="any" min="-180" max="180" required
+                        value={authForm.longitude} onChange={e=>setAuthForm({...authForm,longitude:e.target.value})} /></label>
+                    </div>
+                  )}
                   {authForm.role === 'DONOR' && (
                     <input placeholder={t.orgName} value={authForm.organizationName}
                       onChange={e => setAuthForm({ ...authForm, organizationName: e.target.value })} />
@@ -116,7 +127,7 @@ export default function App() {
               )}
               <input type="email" placeholder={t.email} value={authForm.email}
                 onChange={e => setAuthForm({ ...authForm, email: e.target.value })} required />
-              <input type="password" placeholder={t.password} value={authForm.password}
+              <input minLength={isRegister ? 8 : 1} maxLength={72} type="password" placeholder={t.password} value={authForm.password}
                 onChange={e => setAuthForm({ ...authForm, password: e.target.value })} required />
               <button type="submit" style={{ width: '100%' }}>
                 {isRegister ? t.registerBtn : t.loginBtn}
@@ -130,15 +141,15 @@ export default function App() {
           </div>
         ) : (
           <>
-            {user.role === 'DONOR' && <DonorDashboard notify={notify} t={t} />}
-            {user.role === 'VOLUNTEER' && <VolunteerDashboard notify={notify} t={t} />}
-            {user.role === 'BENEFICIARY' && <BeneficiaryDashboard notify={notify} t={t} />}
+            {user.role === 'DONOR' && <DonorDashboard revision={revision} notify={notify} t={t} />}
+            {user.role === 'VOLUNTEER' && <VolunteerDashboard notify={notify} t={t} revision={revision} />}
+            {user.role === 'BENEFICIARY' && <BeneficiaryDashboard notify={notify} t={t} userId={user.userId} revision={revision} />}
             {user.role === 'ADMIN' && <AdminDashboard notify={notify} t={t} />}
           </>
         )}
       </div>
 
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <div role="status" className="toast">{toast}</div>}
     </div>
   );
 }
