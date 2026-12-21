@@ -1,6 +1,7 @@
 package com.foodrescue.routing;
 
 import com.foodrescue.auth.User;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 
 @Entity
@@ -12,12 +13,15 @@ public class VolunteerProfile {
 
     @OneToOne(optional = false)
     @JoinColumn(name = "user_id", unique = true)
+    @JsonIgnore
     private User user;
 
     private boolean available = true;
     private double rating = 5.0;
     private int ordersToday = 0;
+    @JsonIgnore
     private double latitude;
+    @JsonIgnore
     private double longitude;
 
     public Long getId() { return id; }

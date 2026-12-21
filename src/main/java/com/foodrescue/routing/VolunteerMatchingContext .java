@@ -19,7 +19,7 @@ public class VolunteerMatchingContext {
     }
 
     public List<VolunteerProfile> matchVolunteers(String strategyKey, double donorLat, double donorLon) {
-        List<VolunteerProfile> available = volunteerRepo.findByAvailableTrue();
+        List<VolunteerProfile> available = volunteerRepo.findByAvailableTrueAndUserActiveTrue();
         VolunteerMatchingStrategy strategy = strategies.getOrDefault(
                 strategyKey != null ? strategyKey.toUpperCase() : "NEAREST",
                 strategies.get("NEAREST")

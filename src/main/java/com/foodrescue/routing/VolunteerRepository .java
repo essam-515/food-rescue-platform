@@ -5,6 +5,6 @@ import java.util.List;
 import java.util.Optional;
 
 public interface VolunteerRepository extends JpaRepository<VolunteerProfile, Long> {
-    List<VolunteerProfile> findByAvailableTrue();
+    List<VolunteerProfile> findByAvailableTrueAndUserActiveTrue();
     Optional<VolunteerProfile> findByUserEmail(String email);
 }

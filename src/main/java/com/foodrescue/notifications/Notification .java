@@ -1,6 +1,7 @@
 package com.foodrescue.notifications;
 
 import com.foodrescue.auth.User;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.Instant;
 
@@ -13,6 +14,7 @@ public class Notification {
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "recipient_id")
+    @JsonIgnore
     private User recipient;
 
     @Column(nullable = false)
