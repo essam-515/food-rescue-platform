@@ -31,3 +31,14 @@ build/
 
 ### VS Code ###
 .vscode/
+
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+uploads/
+*.log
+*.class
+*.pem
+.DS_Store

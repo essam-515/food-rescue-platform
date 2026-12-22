@@ -1,24 +1,14 @@
 package com.foodrescue.auth;
 
-import lombok.Data;
 import jakarta.validation.constraints.*;
 
-@Data
-public class RegisterRequest {
-
-    @NotBlank
-    private String name;
-
-    @NotBlank
-    @Email
-    private String email;
-
-    @NotBlank
-    @Size(min = 8, max = 64)
-    private String password;
-
-    @NotNull
-    private Role role;
-
-    private String phone;
-}
+public record RegisterRequest(
+            @NotBlank(message = "Full name is required") @Size(max=150) String fullName,
+            @Email(message = "Valid email is required") @NotBlank String email,
+            @Size(min = 8, max = 72, message = "Password must be at least 8 characters") @NotBlank String password,
+            @NotNull(message = "Role is required") Role role,
+            @Size(max=30) String phone,
+            @DecimalMin("-90") @DecimalMax("90") double latitude,
+            @DecimalMin("-180") @DecimalMax("180") double longitude,
+            @Size(max=200) String organizationName
+    ) {}

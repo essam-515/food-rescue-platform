@@ -1,0 +1,8 @@
+package com.foodrescue.donors;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.Optional;
+
+public interface DonorRepository extends JpaRepository<DonorProfile, Long> {
+    Optional<DonorProfile> findByUserEmail(String email);
+}
