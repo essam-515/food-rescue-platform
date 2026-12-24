@@ -1,0 +1,13 @@
+package com.foodrescue;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableAsync;
+
+@SpringBootApplication
+@EnableAsync
+public class FoodrescueApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(FoodrescueApplication.class, args);
+    }
+}
